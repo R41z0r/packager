@@ -775,9 +775,9 @@ set_info_hg() {
 set_info_file() {
 	local _si_file="$1"
 	if [[ $si_repo_type == "git" ]]; then
-		# Only file keywords need history. On a read error keep the normal lookup.
+		# Project substitutions can introduce file keywords. Keep the lookup on read errors.
 		local _si_status=0
-		LC_ALL=C grep -Fq '@file-' "$_si_file" || _si_status=$?
+		LC_ALL=C grep -Fq -e '@file-' -e '@project-' "$_si_file" || _si_status=$?
 		if (( _si_status == 1 )); then
 			si_file_author=
 			si_file_timestamp=
