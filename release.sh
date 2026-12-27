@@ -1872,6 +1872,17 @@ copy_directory_tree() {
 	# Print the filename, but suppress the current directory ".".
 	_cdt_find_cmd+=" -o \! -name \".\" -print"
 
+	# Split the project's ignore list once. Externals keep their own pattern lookup.
+	local -a _cdt_ignore_patterns=()
+	local _cdt_remaining _cdt_pattern
+	if [[ -z $_cdt_external ]]; then
+		_cdt_remaining="$_cdt_ignored_patterns:"
+		while [[ -n $_cdt_remaining ]]; do
+			_cdt_ignore_patterns+=("${_cdt_remaining%%:*}")
+			_cdt_remaining=${_cdt_remaining#*:}
+		done
+	fi
+
 	local file
 	while read -r file; do # <( cd "$_cdt_srcdir" && eval "$_cdt_find_cmd" )
 		file=${file#./}
@@ -1885,8 +1896,20 @@ copy_directory_tree() {
 				_cdt_check_file="${_cdt_destdir#$pkgdir/}/$file"
 			fi
 			# Skip files matching the colon-separated "ignored" shell wildcard patterns.
-			if match_pattern "$_cdt_check_file" "$_cdt_ignored_patterns"; then
-				_cdt_skip_copy="true"
+			if [[ -n $_cdt_external ]]; then
+				if match_pattern "$_cdt_check_file" "$_cdt_ignored_patterns"; then
+					_cdt_skip_copy="true"
+				fi
+			else
+				for _cdt_pattern in "${_cdt_ignore_patterns[@]}"; do
+					# shellcheck disable=SC2254 # Each ignore rule is a glob.
+					case $_cdt_check_file in
+						$_cdt_pattern)
+							_cdt_skip_copy="true"
+							break
+							;;
+					esac
+				done
 			fi
 			# Don't process files that match the colon-separated "unchanged" shell wildcard patterns.
 			if match_pattern "$_cdt_check_file" "$_cdt_unchanged_patterns"; then
